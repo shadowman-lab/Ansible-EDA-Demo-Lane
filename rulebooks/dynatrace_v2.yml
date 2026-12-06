@@ -1,6 +1,6 @@
 ---
-# EDA demo lane rulebook for Dynatrace (tracker step S7). Phase 1: classic
-# flow only; ai and aimcp come in S12, ao in S13.
+# EDA demo lane rulebook for Dynatrace (tracker steps S7 and S12). Flows:
+# classic (Phase 1), ai and aimcp (Phase 2); ao comes in S13.
 #
 # Listens only to event stream Dynatrace_v2, which receives problems from
 # the Dynatrace workflow "Shadowman EDA Workflow V2" (entities tagged
@@ -13,7 +13,14 @@
 # Routing: the host name carries the demo flow and the tool, for example
 #   mbredeme-1206-classic-dynatrace.shadowman.dev -> flow "classic"
 # The classic rules are the two rules of dynatrace.yml (activation 3
-# "Dynatrace"), limited to -classic-dynatrace hosts. The character class
+# "Dynatrace"), limited to -classic-dynatrace hosts.
+# The ai rules are the two rules of dynatraceai.yml (activation 22
+# "Dynatrace AI"), limited to -ai-dynatrace hosts ("-ai-dynatrace." does not
+# match -aimcp- hosts). The aimcp rules are the two rules of
+# dynatraceaimcp.yml (activation 36 "Dynatrace AI MCP"), limited to
+# -aimcp-dynatrace hosts. Its httpd workflow stops at the approval
+# "Use Ansible MCP" for the presenter. These are the same workflows the
+# Datadog lane runs for its ai and aimcp hosts. The character class
 # [.] avoids backslashes, which a YAML block scalar would pass to the
 # condition unchanged (found with datadog_v2.yml, Nov 4, 2026).
 #
@@ -52,6 +59,60 @@
           job_args:
             extra_vars:
               vm_name: "{{ event.payload.eventData['host.name'][0] }}"
+
+    - name: AI flow - High CPU Usage Detected
+      condition: >-
+        event.payload.eventData['event.name'] == "CPU Saturation"
+        and event.payload.eventData['host.name'][0] is search("-ai-dynatrace[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Ansible AI Enrichment CPU"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.eventData['host.name'][0] }}"
+              service_issue: "cpu"
+
+    - name: AI flow - Web Application Down Detected
+      condition: >-
+        (event.payload.eventData['event.description'] is search("Minimum process count not met for the rule: HTTPD Host Monitor")
+        or event.payload.eventData['event.description'] is search("Minimum process count not met for the rule: IIS Host Monitor"))
+        and event.payload.eventData['host.name'][0] is search("-ai-dynatrace[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Ansible AI Response"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.eventData['host.name'][0] }}"
+              service_issue: "httpd"
+
+    - name: AI MCP flow - High CPU Usage Detected
+      condition: >-
+        event.payload.eventData['event.name'] == "CPU Saturation"
+        and event.payload.eventData['host.name'][0] is search("-aimcp-dynatrace[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Ansible AI Enrichment CPU"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.eventData['host.name'][0] }}"
+              service_issue: "cpu"
+
+    - name: AI MCP flow - Web Application Down Detected
+      condition: >-
+        (event.payload.eventData['event.description'] is search("Minimum process count not met for the rule: HTTPD Host Monitor")
+        or event.payload.eventData['event.description'] is search("Minimum process count not met for the rule: IIS Host Monitor"))
+        and event.payload.eventData['host.name'][0] is search("-aimcp-dynatrace[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Ansible AI Enrichment with MCP"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.eventData['host.name'][0] }}"
+              service_issue: "httpd"
 
     - name: Log demo lane problems that no flow handles
       condition: event.payload is defined
