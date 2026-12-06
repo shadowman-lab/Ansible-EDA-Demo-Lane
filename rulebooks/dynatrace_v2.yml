@@ -1,6 +1,10 @@
 ---
-# EDA demo lane rulebook for Dynatrace (tracker steps S7 and S12). Flows:
-# classic (Phase 1), ai and aimcp (Phase 2); ao comes in S13.
+# EDA demo lane rulebook for Dynatrace (tracker steps S7, S12 and S13).
+# Flows: classic (Phase 1), ai and aimcp (Phase 2), ao (Phase 3).
+#
+# Activation extra variables:
+#   ao_webhook_path: c8c4e8c2-9a00-4ee2-a1cc-03c5f87a6798 (AIOps Workflow With EDA,
+#   trigger "EDA Trigger")
 #
 # Listens only to event stream Dynatrace_v2, which receives problems from
 # the Dynatrace workflow "Shadowman EDA Workflow V2" (entities tagged
@@ -20,7 +24,12 @@
 # dynatraceaimcp.yml (activation 36 "Dynatrace AI MCP"), limited to
 # -aimcp-dynatrace hosts. Its httpd workflow stops at the approval
 # "Use Ansible MCP" for the presenter. These are the same workflows the
-# Datadog lane runs for its ai and aimcp hosts. The character class
+# Datadog lane runs for its ai and aimcp hosts.
+# The ao rules are the ao rules of datadog_v2.yml: httpd goes through job
+# template "EDA Automated Response Automation Orchestrator" (1443) to the
+# automation orchestrator workflow "AIOps Workflow With EDA", which needs
+# only vm_name and service_issue (tracker Q7); CPU runs "Ansible AI
+# Enrichment CPU". The character class
 # [.] avoids backslashes, which a YAML block scalar would pass to the
 # condition unchanged (found with datadog_v2.yml, Nov 4, 2026).
 #
@@ -113,6 +122,34 @@
             extra_vars:
               vm_name: "{{ event.payload.eventData['host.name'][0] }}"
               service_issue: "httpd"
+
+    - name: AO flow - Web Application Down Detected
+      condition: >-
+        (event.payload.eventData['event.description'] is search("Minimum process count not met for the rule: HTTPD Host Monitor")
+        or event.payload.eventData['event.description'] is search("Minimum process count not met for the rule: IIS Host Monitor"))
+        and event.payload.eventData['host.name'][0] is search("-ao-dynatrace[.]", ignorecase=true)
+      action:
+        run_job_template:
+          name: "EDA Automated Response Automation Orchestrator"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.eventData['host.name'][0] }}"
+              service_issue: "httpd"
+              ao_webhook_path: "{{ ao_webhook_path }}"
+
+    - name: AO flow - High CPU Usage Detected
+      condition: >-
+        event.payload.eventData['event.name'] == "CPU Saturation"
+        and event.payload.eventData['host.name'][0] is search("-ao-dynatrace[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Ansible AI Enrichment CPU"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.eventData['host.name'][0] }}"
+              service_issue: "cpu"
 
     - name: Log demo lane problems that no flow handles
       condition: event.payload is defined
