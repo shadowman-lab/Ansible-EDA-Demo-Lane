@@ -16,4 +16,4 @@ demo_host_pattern: '^[a-z0-9]+-[0-9]{4}-(ao|classic|ai|aimcp|snowlogs)-(datadog|
 demo_tools_allowed: [datadog, dynatrace]
 demo_flows_by_tool:
   datadog: [ao, classic, ai, aimcp, snowlogs]
-  dynatrace: [ao, classic, ai, aimcp]
+  dynatrace: [ao, classic, ai, aimcp, snowlogs]

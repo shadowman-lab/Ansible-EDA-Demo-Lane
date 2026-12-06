@@ -1,10 +1,23 @@
 ---
 # EDA demo lane rulebook for Dynatrace (tracker steps S7, S12 and S13).
-# Flows: classic (Phase 1), ai and aimcp (Phase 2), ao (Phase 3).
+# Flows: classic (Phase 1), ai and aimcp (Phase 2), ao (Phase 3),
+# snowlogs (S16).
 #
 # Activation extra variables:
 #   ao_webhook_path: c8c4e8c2-9a00-4ee2-a1cc-03c5f87a6798 (AIOps Workflow With EDA,
 #   trigger "EDA Trigger")
+#   ao_webhook_path_disk: e8143b77-45f8-47f0-972c-6926757f4324 (Disk Utilization)
+#
+# CPU rules ignore case: Dynatrace has named the problem both "CPU Saturation"
+# and "CPU saturation" (seen in the tenant through Nov 2026).
+#
+# Disk: Dynatrace's own low disk space check fires only below 3% free, which
+# would send Disk Utilization to its expand branch. The Dynatrace metric event
+# "EDA demo lane: disk above 80% on hosts tagged shadowman_v2" (created
+# Dec 6, 2026, tracker S16) raises a resource problem titled
+# "Demo lane disk usage above 80%" instead, so "EDA Demo - Simulate Full var
+# log" keeps filling / to 80% and Disk Utilization takes its warn (cleanup)
+# branch, as in the Datadog lane.
 #
 # Listens only to event stream Dynatrace_v2, which receives problems from
 # the Dynatrace workflow "Shadowman EDA Workflow V2" (entities tagged
@@ -29,7 +42,11 @@
 # template "EDA Automated Response Automation Orchestrator" (1443) to the
 # automation orchestrator workflow "AIOps Workflow With EDA", which needs
 # only vm_name and service_issue (tracker Q7); CPU runs "Ansible AI
-# Enrichment CPU". The character class
+# Enrichment CPU".
+# The snowlogs rule is the only rule of datadogwsnowlogs.yml (activation 11
+# "Datadog with ServiceNow Logs"), limited to -snowlogs-dynatrace hosts.
+# That flow has no httpd rule: a web server problem on a -snowlogs- host is
+# only logged by the last rule. The character class
 # [.] avoids backslashes, which a YAML block scalar would pass to the
 # condition unchanged (found with datadog_v2.yml, Nov 4, 2026).
 #
@@ -46,7 +63,7 @@
   rules:
     - name: Classic flow - High CPU Usage Detected
       condition: >-
-        event.payload.eventData['event.name'] == "CPU Saturation"
+        event.payload.eventData['event.name'] is match("CPU saturation$", ignorecase=true)
         and event.payload.eventData['host.name'][0] is search("-classic-dynatrace[.]", ignorecase=true)
       action:
         run_workflow_template:
@@ -71,7 +88,7 @@
 
     - name: AI flow - High CPU Usage Detected
       condition: >-
-        event.payload.eventData['event.name'] == "CPU Saturation"
+        event.payload.eventData['event.name'] is match("CPU saturation$", ignorecase=true)
         and event.payload.eventData['host.name'][0] is search("-ai-dynatrace[.]", ignorecase=true)
       action:
         run_workflow_template:
@@ -98,7 +115,7 @@
 
     - name: AI MCP flow - High CPU Usage Detected
       condition: >-
-        event.payload.eventData['event.name'] == "CPU Saturation"
+        event.payload.eventData['event.name'] is match("CPU saturation$", ignorecase=true)
         and event.payload.eventData['host.name'][0] is search("-aimcp-dynatrace[.]", ignorecase=true)
       action:
         run_workflow_template:
@@ -140,7 +157,7 @@
 
     - name: AO flow - High CPU Usage Detected
       condition: >-
-        event.payload.eventData['event.name'] == "CPU Saturation"
+        event.payload.eventData['event.name'] is match("CPU saturation$", ignorecase=true)
         and event.payload.eventData['host.name'][0] is search("-ao-dynatrace[.]", ignorecase=true)
       action:
         run_workflow_template:
@@ -150,6 +167,31 @@
             extra_vars:
               vm_name: "{{ event.payload.eventData['host.name'][0] }}"
               service_issue: "cpu"
+
+    - name: AO flow - Disk Usage Alert
+      condition: >-
+        event.payload.eventData['event.name'] == "Demo lane disk usage above 80%"
+        and event.payload.eventData['host.name'][0] is search("-ao-dynatrace[.]", ignorecase=true)
+      action:
+        run_job_template:
+          name: "EDA Automated Response Automation Orchestrator"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.eventData['host.name'][0] }}"
+              ao_webhook_path: "{{ ao_webhook_path_disk }}"
+
+    - name: ServiceNow logs flow - High CPU Usage Detected Gather Logs and Correct
+      condition: >-
+        event.payload.eventData['event.name'] is match("CPU saturation$", ignorecase=true)
+        and event.payload.eventData['host.name'][0] is search("-snowlogs-dynatrace[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Automated Response High CPU Logs"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.eventData['host.name'][0] }}"
 
     - name: Log demo lane problems that no flow handles
       condition: event.payload is defined

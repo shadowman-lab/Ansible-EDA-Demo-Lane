@@ -30,7 +30,7 @@ host name: `<user>-<MMDD>-<flow>-<tool>.shadowman.dev`.
 | `vars/demo_lane.yml` | Host name pattern, tools, and the demo flows each tool offers. Every playbook that checks a host name loads it. |
 | `playbooks/demo_host_agent_install_v2.yml` | Installs the Datadog agent or the Dynatrace OneAgent, by host name (job template "EDA Demo Host Install Monitoring Agent"). |
 | `playbooks/demo_host_agent_remove_v2.yml` | Removes either agent before the VM is deleted. |
-| `rulebooks/dynatrace_v2.yml` | Rules for Dynatrace demo hosts on event stream `Dynatrace_v2`: ao, classic, ai and aimcp flows (activation extra variable ao_webhook_path). |
+| `rulebooks/dynatrace_v2.yml` | Rules for Dynatrace demo hosts on event stream `Dynatrace_v2`: all five flows, including ao disk (activation extra variables ao_webhook_path and ao_webhook_path_disk). |
 
 Dynatrace demo hosts join host group `shadowman` and carry the tag
 `shadowman_v2`. Dynatrace workflow "Shadowman EDA Workflow V2" sends their
