@@ -1,0 +1,19 @@
+---
+# Shared values for the EDA demo lane playbooks (tracker step S5).
+# Load from a play with:
+#   vars_files:
+#     - ../vars/demo_lane.yml
+#
+# Demo host names: <user>-<MMDD>-<flow>-<tool>.shadowman.dev
+# Character classes ([.]) instead of backslashes, so the pattern is the
+# same whether YAML or Jinja reads it.
+demo_host_pattern: '^[a-z0-9]+-[0-9]{4}-(ao|classic|ai|aimcp|snowlogs)-(datadog|dynatrace)[.]shadowman[.]dev$'
+
+# Monitoring tools a demo host can be built with, and the demo flows each
+# tool has rules for in its rulebook (rulebooks/datadog_v2.yml,
+# rulebooks/dynatrace_v2.yml). Add a flow to a tool here only after its
+# rules exist and pass a test.
+demo_tools_allowed: [datadog, dynatrace]
+demo_flows_by_tool:
+  datadog: [ao, classic, ai, aimcp, snowlogs]
+  dynatrace: [classic]

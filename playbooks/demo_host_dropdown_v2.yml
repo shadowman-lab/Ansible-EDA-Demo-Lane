@@ -22,6 +22,8 @@
 # CONTROLLER_USERNAME and CONTROLLER_PASSWORD for the ansible.controller
 # collection).
 - name: Update the demo host drop-down on the simulation job templates (demo lane v2)
+  vars_files:
+    - ../vars/demo_lane.yml
   hosts: localhost
   connection: local
   gather_facts: false
@@ -42,7 +44,7 @@
       ansible.builtin.assert:
         that:
           - vm_name is defined
-          - vm_name is match('^[a-z0-9]+-[0-9]{4}-(ao|classic|ai|aimcp|snowlogs)-datadog\.shadowman\.dev$')
+          - vm_name is match(demo_host_pattern)
           - dropdown_action | default('') in ['add', 'remove']
         fail_msg: >-
           vm_name must be a demo lane host name and dropdown_action must be add

@@ -14,6 +14,8 @@
 # Input: vm_name. Refuses any name that is not a demo lane host name.
 # Credential: "VMWare VCenter Env Cred".
 - name: Remove a demo lane VM from vCenter (demo lane v2)
+  vars_files:
+    - ../vars/demo_lane.yml
   hosts: localhost
   connection: local
   gather_facts: false
@@ -26,10 +28,10 @@
       ansible.builtin.assert:
         that:
           - vm_name is defined
-          - vm_name is match('^[a-z0-9]+-[0-9]{4}-(ao|classic|ai|aimcp|snowlogs)-datadog\.shadowman\.dev$')
+          - vm_name is match(demo_host_pattern)
         fail_msg: >-
           {{ vm_name | default('vm_name (not set)') }} is not a demo lane host
-          name (<user>-<MMDD>-<flow>-datadog.shadowman.dev). Nothing removed.
+          name (<user>-<MMDD>-<flow>-<tool>.shadowman.dev). Nothing removed.
         quiet: true
 
     # vmware.vmware.vm_info replaces vmware.vmware_rest.vcenter_vm_info,

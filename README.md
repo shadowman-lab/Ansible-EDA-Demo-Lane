@@ -19,6 +19,23 @@ Every object in the demo lane uses the existing name plus the suffix `_v2`.
 Host names are not suffixed: `<user>-<MMDD>-<flow>-datadog.shadowman.dev`
 (hyphens, because underscores are not valid in DNS host names).
 
+## Monitoring tool: Datadog or Dynatrace (Dec 2026)
+
+The build workflow "EDA Demo Host Build" takes an optional `monitoring_tool`
+(datadog or dynatrace, default datadog). The tool is the last part of the
+host name: `<user>-<MMDD>-<flow>-<tool>.shadowman.dev`.
+
+| File | Purpose |
+| --- | --- |
+| `vars/demo_lane.yml` | Host name pattern, tools, and the demo flows each tool offers. Every playbook that checks a host name loads it. |
+| `playbooks/demo_host_agent_install_v2.yml` | Installs the Datadog agent or the Dynatrace OneAgent, by host name (replaces `datadogagentinstall_v2.yml` once its job template exists). |
+| `playbooks/demo_host_agent_remove_v2.yml` | Removes either agent before the VM is deleted. |
+| `rulebooks/dynatrace_v2.yml` | Rules for Dynatrace demo hosts on event stream `Dynatrace_v2` (classic flow first). |
+
+Dynatrace demo hosts join host group `shadowman` and carry the tag
+`shadowman_v2`. Dynatrace workflow "Shadowman EDA Workflow V2" sends their
+problems to event stream `Dynatrace_v2`; the shared workflow excludes the tag.
+
 ## Phase 1 setup, in order
 
 ### 1. AAP: credential and event stream (tracker step A17)

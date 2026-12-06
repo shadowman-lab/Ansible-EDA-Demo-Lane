@@ -1,0 +1,60 @@
+---
+# EDA demo lane rulebook for Dynatrace (tracker step S7). Phase 1: classic
+# flow only; ai and aimcp come in S12, ao in S13.
+#
+# Listens only to event stream Dynatrace_v2, which receives problems from
+# the Dynatrace workflow "Shadowman EDA Workflow V2" (entities tagged
+# shadowman_v2). The workflow runs the Red Hat app action send-event-to-eda
+# with the whole Davis problem event, so the fields are under
+# event.payload.eventData, as in the shared rulebooks dynatrace.yml and
+# dynatraceai.yml. host.name is a list; the agent install sets it to the
+# host's full name.
+#
+# Routing: the host name carries the demo flow and the tool, for example
+#   mbredeme-1206-classic-dynatrace.shadowman.dev -> flow "classic"
+# The classic rules are the two rules of dynatrace.yml (activation 3
+# "Dynatrace"), limited to -classic-dynatrace hosts. The character class
+# [.] avoids backslashes, which a YAML block scalar would pass to the
+# condition unchanged (found with datadog_v2.yml, Nov 4, 2026).
+#
+# Only the first rule that matches an event runs, so the last rule logs
+# events that no flow handles (for example "Host or monitoring unavailable").
+- name: Dynatrace demo lane v2
+  hosts: all
+  sources:
+    - name: Listen for problems from Dynatrace v2
+      eda.builtin.webhook:
+        host: 0.0.0.0
+        port: 5000
+
+  rules:
+    - name: Classic flow - High CPU Usage Detected
+      condition: >-
+        event.payload.eventData['event.name'] == "CPU Saturation"
+        and event.payload.eventData['host.name'][0] is search("-classic-dynatrace[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Automated Response High CPU EDA"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.eventData['host.name'][0] }}"
+
+    - name: Classic flow - Web Application Down Detected
+      condition: >-
+        (event.payload.eventData['event.description'] is search("Minimum process count not met for the rule: HTTPD Host Monitor")
+         or event.payload.eventData['event.description'] is search("Minimum process count not met for the rule: IIS Host Monitor"))
+        and event.payload.eventData['host.name'][0] is search("-classic-dynatrace[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Automated Response Web Server EDA"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.eventData['host.name'][0] }}"
+
+    - name: Log demo lane problems that no flow handles
+      condition: event.payload is defined
+      action:
+        debug:
+          msg: "No demo flow matched {{ event.payload.eventData['host.name'] | default('no host') }}: {{ event.payload.eventData['event.name'] | default('no event name') }}"

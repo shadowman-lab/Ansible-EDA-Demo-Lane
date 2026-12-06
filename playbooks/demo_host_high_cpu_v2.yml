@@ -8,6 +8,8 @@
 #
 # Input: high_cpu_host (survey drop-down of reserved demo hosts).
 - name: Check that the launching user owns the demo host
+  vars_files:
+    - ../vars/demo_lane.yml
   hosts: localhost
   connection: local
   gather_facts: false
@@ -20,7 +22,7 @@
       ansible.builtin.assert:
         that:
           - high_cpu_host is defined
-          - high_cpu_host is match('^[a-z0-9]+-[0-9]{4}-(ao|classic|ai|aimcp|snowlogs)-datadog\.shadowman\.dev$')
+          - high_cpu_host is match(demo_host_pattern)
         fail_msg: "{{ high_cpu_host | default('high_cpu_host (not set)') }} is not a reserved demo lane host."
         quiet: true
 

@@ -1,0 +1,86 @@
+---
+# Installs the monitoring agent the demo host name asks for (tracker step S6,
+# decision D4). Replaces datadogagentinstall_v2.yml in the build workflow
+# "EDA Demo Host Build" once job template "EDA Demo Host Install Monitoring
+# Agent" exists (step S8).
+#
+# Host name <user>-<MMDD>-<flow>-<tool>.shadowman.dev: the last part of the
+# first label is the tool, datadog or dynatrace.
+#
+# Datadog: same settings as datadogagentinstall_v2.yml (tag env:shadowman_v2,
+#   so only the _v2 monitors watch the host). Key from credential
+#   "Datadog API Key_v2" (datadog_api_key).
+# Dynatrace: role dynatrace.oneagent.oneagent, the role job template 950
+#   uses. Environment URL and PaaS token from credential
+#   "Dynatrace OneAgent_v2" (oneagent_environment_url, oneagent_paas_token;
+#   decision D5). Host group shadowman, the same as the shared Dynatrace
+#   hosts, so the process rules "HTTPD Host Monitor" and "IIS Host Monitor"
+#   cover it (D9); tag shadowman_v2, which "Shadowman EDA Workflow V2"
+#   sends to event stream Dynatrace_v2 and the shared workflow excludes
+#   (D3); host name set to the full name, which dynatrace_v2.yml reads.
+#
+# Input: vm_name. Job template credentials: Ansible Linux Service Account,
+# Datadog API Key_v2, Dynatrace OneAgent_v2.
+- name: Install the monitoring agent (EDA demo lane)
+  hosts: "{{ vm_name }}"
+  vars_files:
+    - ../vars/demo_lane.yml
+
+  vars:
+    demo_tool: "{{ inventory_hostname.split('.')[0].split('-')[-1] }}"
+
+    # Datadog (role datadog.dd.agent)
+    datadog_agent_major_version: 7
+    datadog_config:
+      tags:
+        - "env:shadowman_v2"
+      hostname: "{{ ansible_fqdn }}"
+      log_level: INFO
+      inventories_configuration_enabled: true
+      apm_config:
+        enabled: true
+      logs_enabled: false
+      process_config:
+        enabled: "true"
+        scrub_args: true
+        custom_sensitive_words: ['consul_token', 'dd_api_key']
+      network_config:
+        enabled: true
+    datadog_checks:
+      http_check:
+        init_config:
+        instances:
+          - name: Website
+            url: https://{{ ansible_fqdn }}
+
+    # Dynatrace (role dynatrace.oneagent.oneagent)
+    oneagent_install_args:
+      - --set-host-group=shadowman
+      - --set-host-tag=shadowman_v2
+      - --set-host-name={{ inventory_hostname }}
+
+  pre_tasks:
+    - name: Refuse hosts that are not demo lane hosts, and missing credentials
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname is match(demo_host_pattern)
+          - demo_tool != 'datadog' or (datadog_api_key | default('') | length > 0)
+          - >-
+            demo_tool != 'dynatrace' or
+            ((oneagent_environment_url | default('') | length > 0) and
+             (oneagent_paas_token | default('') | length > 0))
+        fail_msg: >-
+          {{ inventory_hostname }} is not a demo lane host, or the job template
+          lacks the credential for {{ demo_tool }} ("Datadog API Key_v2" or
+          "Dynatrace OneAgent_v2").
+
+  tasks:
+    - name: Install the Datadog agent
+      ansible.builtin.include_role:
+        name: datadog.dd.agent
+      when: demo_tool == 'datadog'
+
+    - name: Install the Dynatrace OneAgent
+      ansible.builtin.include_role:
+        name: dynatrace.oneagent.oneagent
+      when: demo_tool == 'dynatrace'

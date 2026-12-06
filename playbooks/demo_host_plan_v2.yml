@@ -8,7 +8,11 @@
 # saved on the workflow nodes.
 #
 # Inputs (workflow survey):
-#   demo_flow  - ao, classic, ai, aimcp or snowlogs (snowlogs: high CPU only)
+#   demo_flow  - ao, classic, ai, aimcp or snowlogs (snowlogs: high CPU only);
+#                which flows a tool offers is set in vars/demo_lane.yml
+#   monitoring_tool - datadog or dynatrace; optional, default datadog, so a
+#                launch that does not send it (ServiceNow today) keeps
+#                building Datadog hosts
 #   demo_date  - YYYY-MM-DD, the day of the demo
 #   owner      - required: the requester's email address. SSAs type it;
 #                ServiceNow fills it in from the request.
@@ -18,7 +22,7 @@
 # Demo Host_v2" was removed Nov 6, 2026, and SSAs and ServiceNow both launch
 # "EDA Demo Host Build".
 #
-# Host name: <requester>-<MMDD>-<demo_flow>-datadog.shadowman.dev, where
+# Host name: <requester>-<MMDD>-<demo_flow>-<monitoring_tool>.shadowman.dev, where
 # requester is demo_requester, else the part of owner before the @, else the
 # launching AAP user name.
 # Hyphens, not underscores: underscores are not valid in DNS host names.
@@ -28,13 +32,25 @@
 # modules read). vmware.vmware has no datastore module, so the free-space
 # check uses vmware.vmware_rest, and so does the VM lookup (vmware.vmware.guest_info
 # returned no VM for an existing name on Nov 4, 2026).
-- name: Plan a Datadog demo host (demo lane v2)
+- name: Plan a demo host (EDA demo lane)
+  vars_files:
+    - ../vars/demo_lane.yml
   hosts: localhost
   connection: local
   gather_facts: false
 
   vars:
-    demo_flows_allowed: [ao, classic, ai, aimcp, snowlogs]
+    demo_tool: "{{ monitoring_tool | default('datadog', true) | lower }}"
+    demo_flows_allowed: "{{ demo_flows_by_tool[demo_tool] | default([]) }}"
+    # Today's date in US Eastern time (tracker step S20). The execution
+    # node's clock is UTC, so a plain now() moved to the next day at 7 PM
+    # ET and refused the current day's date. UTC minus 5 hours is the EST
+    # date; during daylight saving time it is one hour behind, so from
+    # midnight to 1 AM EDT it still accepts the day before, whose teardown
+    # (6 AM) has not passed yet. The execution environment has no time
+    # zone data, so a TZ=America/New_York lookup cannot be relied on.
+    demo_today: >-
+      {{ '%Y-%m-%d' | strftime((lookup('ansible.builtin.pipe', 'date -u +%s') | int) - 18000, utc=true) }}
     demo_datacenter: Shadowman-DC
     demo_datastore: vsanDatastore
     demo_min_free_tb: 10
@@ -54,16 +70,19 @@
     - name: Check the survey answers
       ansible.builtin.assert:
         that:
+          - demo_tool in demo_tools_allowed
           - demo_flow is defined
           - demo_flow in demo_flows_allowed
           - demo_date is defined
           - demo_date is match('^\d{4}-\d{2}-\d{2}$')
-          - (demo_date | to_datetime('%Y-%m-%d')).date() >= now().date()
+          - demo_date >= demo_today
           - requester | length > 0
         fail_msg: >-
-          demo_flow must be one of {{ demo_flows_allowed | join(', ') }},
-          demo_date must be today or later in the form YYYY-MM-DD, and owner
-          must be an email address.
+          monitoring_tool must be one of {{ demo_tools_allowed | join(', ') }};
+          with {{ demo_tool }}, demo_flow must be one of
+          {{ demo_flows_allowed | join(', ') }}; demo_date must be today
+          ({{ demo_today }}, US Eastern time) or later in the form YYYY-MM-DD;
+          and owner must be an email address.
         quiet: true
 
     # owner must arrive with the launch of "EDA Demo Host Build" (its
@@ -87,7 +106,7 @@
     - name: Work out the demo host name
       ansible.builtin.set_fact:
         demo_vm_name: >-
-          {{ requester }}-{{ (demo_date | to_datetime('%Y-%m-%d')).strftime('%m%d') }}-{{ demo_flow }}-datadog.{{ demo_domain }}
+          {{ requester }}-{{ (demo_date | to_datetime('%Y-%m-%d')).strftime('%m%d') }}-{{ demo_flow }}-{{ demo_tool }}.{{ demo_domain }}
 
     - name: Read the free space on the datastore the VMware builds use
       vmware.vmware_rest.vcenter_datastore_info:
@@ -132,10 +151,11 @@
           vm_name: "{{ demo_vm_name }}"
           demo_flow: "{{ demo_flow }}"
           demo_date: "{{ demo_date }}"
+          monitoring_tool: "{{ demo_tool }}"
         per_host: false
 
     - name: Show the plan
       ansible.builtin.debug:
         msg: >-
-          Building {{ demo_vm_name }} for {{ owner }},
-          demo flow {{ demo_flow }}, demo date {{ demo_date }}.
+          Building {{ demo_vm_name }} for {{ owner }}, monitoring tool
+          {{ demo_tool }}, demo flow {{ demo_flow }}, demo date {{ demo_date }}.

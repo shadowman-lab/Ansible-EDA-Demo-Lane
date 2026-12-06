@@ -1,0 +1,72 @@
+---
+# Teardown step (tracker step S6): stops monitoring of a demo host before the
+# VM is deleted. Removes whichever agent the host name names. Replaces
+# demo_host_datadog_remove_v2.yml in "EDA Demo Host Teardown" once job
+# template "EDA Demo Host Remove Monitoring Agent" exists (step S8).
+#
+# Datadog: stops and removes the agent; the _v2 monitors do not alert on
+#   missing data and there is no "Host not reporting data" copy, so nothing
+#   alerts. The host leaves Datadog's list 2 hours after its last report.
+# Dynatrace: runs role dynatrace.oneagent.oneagent with
+#   oneagent_package_state: absent, as job template 951 does. Removing the
+#   agent before the VM is deleted is meant to keep Dynatrace from opening
+#   "Host or monitoring unavailable" (a host that vanished without a clean
+#   shutdown did on Sep 22, 2026); step S11 checks this.
+#
+# Input: vm_name. If the host is already unreachable, the play reports it and
+# the teardown continues. Job template credentials: Ansible Linux Service
+# Account, Dynatrace OneAgent_v2.
+- name: Check the demo host name
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../vars/demo_lane.yml
+  tasks:
+    - name: Refuse anything that is not a demo lane host name
+      ansible.builtin.assert:
+        that:
+          - vm_name is defined
+          - vm_name is match(demo_host_pattern)
+        fail_msg: "{{ vm_name | default('vm_name (not set)') }} is not a demo lane host name. Nothing changed."
+        quiet: true
+
+- name: Remove the monitoring agent from the demo host (EDA demo lane)
+  hosts: "{{ vm_name }}"
+  gather_facts: false
+  become: true
+  ignore_unreachable: true
+  vars:
+    demo_tool: "{{ inventory_hostname.split('.')[0].split('-')[-1] }}"
+
+  tasks:
+    - name: Datadog
+      when: demo_tool == 'datadog'
+      block:
+        - name: Stop and disable the Datadog agent
+          ansible.builtin.systemd_service:
+            name: datadog-agent
+            state: stopped
+            enabled: false
+          failed_when: false
+
+        - name: Remove the Datadog agent package
+          ansible.builtin.dnf:
+            name: datadog-agent
+            state: absent
+
+        - name: Remove the Datadog agent configuration
+          ansible.builtin.file:
+            path: /etc/datadog-agent
+            state: absent
+
+    - name: Uninstall the Dynatrace OneAgent
+      ansible.builtin.include_role:
+        name: dynatrace.oneagent.oneagent
+      vars:
+        oneagent_package_state: absent
+      when: demo_tool == 'dynatrace'
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ demo_tool }} agent removed from {{ inventory_hostname }}."
