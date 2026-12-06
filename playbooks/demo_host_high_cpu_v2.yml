@@ -1,5 +1,5 @@
 ---
-# Used by "AIOps Setup - Cause High CPU for 300 seconds_v2" (tracker step A13).
+# Used by "EDA Demo - Cause High CPU for 300 seconds" (tracker step A13).
 #
 # Same load as shadowman-lab/Ansible-Eventdriven trigger_high_cpu.yml (role
 # trigger_high_cpu): one "yes > /dev/null" per vCPU for 300 seconds.

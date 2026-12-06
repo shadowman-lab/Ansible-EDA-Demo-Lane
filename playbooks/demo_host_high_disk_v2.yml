@@ -1,5 +1,5 @@
 ---
-# Used by "AIOps Setup - Simulate Full var log_v2" (tracker step A13).
+# Used by "EDA Demo - Simulate Full var log" (tracker step A13).
 #
 # Same fill as shadowman-lab/Ansible-Eventdriven simulate_full_var_log.yml
 # (role simulate_full_var_log): fallocates a back-dated file under

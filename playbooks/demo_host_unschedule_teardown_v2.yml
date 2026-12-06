@@ -1,5 +1,5 @@
 ---
-# Last step of the workflow "Datadog Demo Host Teardown_v2" (tracker step A3).
+# Last step of the workflow "EDA Demo Host Teardown" (tracker step A3).
 #
 # Deletes the one-time schedule "Teardown <vm_name>" that the build created.
 # A one-time schedule stays in AAP after it runs, and a teardown run early by
@@ -14,7 +14,7 @@
   gather_facts: false
 
   vars:
-    demo_teardown_workflow: "Datadog Demo Host Teardown_v2"
+    demo_teardown_workflow: "EDA Demo Host Teardown"
 
   tasks:
     - name: Refuse anything that is not a demo lane host name

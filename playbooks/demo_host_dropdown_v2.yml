@@ -1,9 +1,9 @@
 ---
 # Adds or removes a demo host in the host drop-down of the simulation job
 # templates (tracker step A13):
-#   "AIOps Setup - Break HTTPD_v2"                    variable host_to_break
-#   "AIOps Setup - Cause High CPU for 300 seconds_v2" variable high_cpu_host
-#   "AIOps Setup - Simulate Full var log_v2"          variable high_disk_host
+#   "EDA Demo - Break HTTPD"                    variable host_to_break
+#   "EDA Demo - Cause High CPU for 300 seconds" variable high_cpu_host
+#   "EDA Demo - Simulate Full var log"          variable high_disk_host
 #
 # The build workflow runs this with dropdown_action=add after the Datadog
 # agent is installed; the teardown runs it with dropdown_action=remove.
@@ -28,11 +28,11 @@
 
   vars:
     demo_dropdown_templates:
-      - name: "AIOps Setup - Break HTTPD_v2"
+      - name: "EDA Demo - Break HTTPD"
         variable: host_to_break
-      - name: "AIOps Setup - Cause High CPU for 300 seconds_v2"
+      - name: "EDA Demo - Cause High CPU for 300 seconds"
         variable: high_cpu_host
-      - name: "AIOps Setup - Simulate Full var log_v2"
+      - name: "EDA Demo - Simulate Full var log"
         variable: high_disk_host
     demo_placeholder: no-demo-host-reserved
     demo_organization: Infrastructure

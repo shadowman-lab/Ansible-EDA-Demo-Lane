@@ -51,17 +51,17 @@ Host names are not suffixed: `<user>-<MMDD>-<flow>-datadog.shadowman.dev`
    - Injector: `{"extra_vars":{"datadog_api_key":"{{ api_key }}"}}`
 2. Credential `Datadog API Key_v2` of that type in Infrastructure, holding the
    same API key job template 842 uses today.
-3. Project `Shadowman Demo Lane_v2` in Infrastructure, pointing at
+3. Project `EDA Demo Lane` in Infrastructure, pointing at
    `https://github.com/mkbredem/shadowman_demo_lane`.
 4. Job template `Install and Configure Datadog Agent_v2`: copy of 842 settings
    (inventory Shadowman Production, same execution environment, become on,
-   Ansible Linux Service Account), project `Shadowman Demo Lane_v2`, playbook
+   Ansible Linux Service Account), project `EDA Demo Lane`, playbook
    `playbooks/datadogagentinstall_v2.yml`, credentials add `Datadog API Key_v2`,
    **no extra variables**, prompt on launch for Variables (for `vm_name`).
    Job template 842 is not changed.
 
 ### 4. AAP: demo rulebook and activation (tracker step A19)
-1. EDA project `Shadowman Demo Lane_v2` (Infrastructure), same repository.
+1. EDA project `EDA Demo Lane` (Infrastructure), same repository.
 2. Rulebook activation `Datadog_v2`:
    - Organization: Infrastructure
    - Rulebook: `datadog_v2.yml`

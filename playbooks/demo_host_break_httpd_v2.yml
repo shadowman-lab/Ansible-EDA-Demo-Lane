@@ -1,5 +1,5 @@
 ---
-# Used by "AIOps Setup - Break HTTPD_v2" (tracker step A13).
+# Used by "EDA Demo - Break HTTPD" (tracker step A13).
 #
 # The break depends on the demo flow in the host name, so that each flow's
 # remediation can fix it:

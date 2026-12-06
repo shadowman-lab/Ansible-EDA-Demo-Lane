@@ -1,7 +1,7 @@
 ---
-# Last node of the workflow "Datadog Demo Host Build_v2" (tracker step A3).
+# Last node of the workflow "EDA Demo Host Build" (tracker step A3).
 #
-# Creates a one-time schedule on the workflow "Datadog Demo Host Teardown_v2"
+# Creates a one-time schedule on the workflow "EDA Demo Host Teardown"
 # for the morning after the demo date, so every demo host is removed without
 # anyone remembering to do it.
 #
@@ -13,7 +13,7 @@
   gather_facts: false
 
   vars:
-    demo_teardown_workflow: "Datadog Demo Host Teardown_v2"
+    demo_teardown_workflow: "EDA Demo Host Teardown"
     demo_teardown_time: "06:00:00"
     demo_timezone: America/New_York
 

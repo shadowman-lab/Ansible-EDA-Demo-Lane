@@ -1,5 +1,5 @@
 ---
-# First node of the workflow "Datadog Demo Host Build_v2" (tracker step A2).
+# First node of the workflow "EDA Demo Host Build" (tracker step A2).
 #
 # Works out the demo host name, checks that the build can run, and publishes
 # the values the later nodes need with set_stats. AAP passes set_stats data
@@ -16,7 +16,7 @@
 #
 # This workflow is the only entry point: the job template "Reserve Datadog
 # Demo Host_v2" was removed Nov 6, 2026, and SSAs and ServiceNow both launch
-# "Datadog Demo Host Build_v2".
+# "EDA Demo Host Build".
 #
 # Host name: <requester>-<MMDD>-<demo_flow>-datadog.shadowman.dev, where
 # requester is demo_requester, else the part of owner before the @, else the
@@ -66,7 +66,7 @@
           must be an email address.
         quiet: true
 
-    # owner must arrive with the launch of "Datadog Demo Host Build_v2" (its
+    # owner must arrive with the launch of "EDA Demo Host Build" (its
     # required survey question), so this playbook cannot fall back to
     # awx_user_email: the survey of workflow 646 answers owner with a blank
     # value, and a nested workflow's survey answer takes precedence over
@@ -79,7 +79,7 @@
           - owner is match('^[^@ ]+@[^@ ]+$')
         fail_msg: >-
           owner is empty or not an email address. Type your email address in
-          owner when you launch "Datadog Demo Host Build_v2" (ServiceNow fills
+          owner when you launch "EDA Demo Host Build" (ServiceNow fills
           it in from the request). Launched by {{ awx_user_name | default('unknown') }}
           ({{ awx_user_email | default('no email') }}).
         quiet: true

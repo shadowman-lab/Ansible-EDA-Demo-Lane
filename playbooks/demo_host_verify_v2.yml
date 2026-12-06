@@ -1,5 +1,5 @@
 ---
-# Node of the workflow "Datadog Demo Host Build_v2" that runs right after
+# Node of the workflow "EDA Demo Host Build" that runs right after
 # "Multi Hypervisor Create and Config VM" (646).
 #
 # Workflow 646 handles a failed VM build on its own failure path and still
