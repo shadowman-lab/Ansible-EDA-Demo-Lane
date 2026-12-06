@@ -60,6 +60,16 @@
             path: /etc/datadog-agent
             state: absent
 
+    # The OneAgent role reads ansible_system and other facts, and this play
+    # does not gather facts (the Datadog branch needs none). Without this task
+    # the role fails with "'ansible_system' is undefined" (teardown 147336,
+    # Dec 5, 2026).
+    - name: Gather the facts the OneAgent role needs
+      ansible.builtin.setup:
+        gather_subset:
+          - min
+      when: demo_tool == 'dynatrace'
+
     - name: Uninstall the Dynatrace OneAgent
       ansible.builtin.include_role:
         name: dynatrace.oneagent.oneagent
