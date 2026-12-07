@@ -5,7 +5,7 @@
 # Agent" exists (step S8).
 #
 # Host name <user>-<MMDD>-<flow>-<tool>.shadowman.dev: the last part of the
-# first label is the tool, datadog or dynatrace.
+# first label is the tool, datadog, dynatrace, or logicmonitor.
 #
 # Datadog: same settings as datadogagentinstall_v2.yml (tag env:shadowman_v2,
 #   so only the _v2 monitors watch the host). Key from credential
@@ -18,9 +18,17 @@
 #   cover it (D9); tag shadowman_v2, which "Shadowman EDA Workflow V2"
 #   sends to event stream Dynatrace_v2 and the shared workflow excludes
 #   (D3); host name set to the full name, which dynatrace_v2.yml reads.
+# LogicMonitor: agentless — registers the host as a device against the
+#   existing Collector rather than installing anything on it, so the API
+#   calls are delegated to localhost (the execution environment), not the
+#   demo host. Account, Bearer token, Collector ID, and host group name
+#   come from credential "LogicMonitor API Token_v2" (logicmonitor_account,
+#   logicmonitor_api_token, logicmonitor_collector_id,
+#   logicmonitor_host_group_name). The host group name is resolved to an
+#   ID via the LogicMonitor API before the device is created.
 #
 # Input: vm_name. Job template credentials: Ansible Linux Service Account,
-# Datadog API Key_v2, Dynatrace OneAgent_v2.
+# Datadog API Key_v2, Dynatrace OneAgent_v2, LogicMonitor API Token_v2.
 - name: Install the monitoring agent (EDA demo lane)
   hosts: "{{ vm_name }}"
   vars_files:
@@ -69,10 +77,16 @@
             demo_tool != 'dynatrace' or
             ((oneagent_environment_url | default('') | length > 0) and
              (oneagent_paas_token | default('') | length > 0))
+          - >-
+            demo_tool != 'logicmonitor' or
+            ((logicmonitor_account | default('') | length > 0) and
+             (logicmonitor_api_token | default('') | length > 0) and
+             (logicmonitor_collector_id | default('') | length > 0) and
+             (logicmonitor_host_group_name | default('') | length > 0))
         fail_msg: >-
           {{ inventory_hostname }} is not a demo lane host, or the job template
-          lacks the credential for {{ demo_tool }} ("Datadog API Key_v2" or
-          "Dynatrace OneAgent_v2").
+          lacks the credential for {{ demo_tool }} ("Datadog API Key_v2",
+          "Dynatrace OneAgent_v2", or "LogicMonitor API Token_v2").
 
   tasks:
     - name: Install the Datadog agent
@@ -84,3 +98,40 @@
       ansible.builtin.include_role:
         name: dynatrace.oneagent.oneagent
       when: demo_tool == 'dynatrace'
+
+    - name: Register the host as a LogicMonitor device
+      when: demo_tool == 'logicmonitor'
+      delegate_to: localhost
+      become: false
+      block:
+        - name: Look up the LogicMonitor host group ID by name
+          ansible.builtin.uri:
+            url: >-
+              https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/groups?filter={{
+              ('name:"' + logicmonitor_host_group_name + '"') | urlencode }}&fields=id,name
+            method: GET
+            headers:
+              Authorization: "Bearer {{ logicmonitor_api_token }}"
+            status_code: [200]
+          register: lm_group_lookup
+
+        - name: Fail if the LogicMonitor host group does not exist
+          ansible.builtin.fail:
+            msg: >-
+              LogicMonitor host group "{{ logicmonitor_host_group_name }}" was
+              not found in account {{ logicmonitor_account }}.
+          when: lm_group_lookup.json.data.total | default(0) == 0
+
+        - name: Create or update the LogicMonitor device
+          ansible.builtin.uri:
+            url: "https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/devices"
+            method: POST
+            headers:
+              Authorization: "Bearer {{ logicmonitor_api_token }}"
+            body_format: json
+            body:
+              name: "{{ ansible_fqdn }}"
+              displayName: "{{ inventory_hostname }}"
+              preferredCollectorId: "{{ logicmonitor_collector_id }}"
+              hostGroupIds: "{{ lm_group_lookup.json.data.items[0].id }}"
+            status_code: [200, 201, 600] # 600 = device already exists

@@ -12,10 +12,15 @@
 #   agent before the VM is deleted is meant to keep Dynatrace from opening
 #   "Host or monitoring unavailable" (a host that vanished without a clean
 #   shutdown did on Sep 22, 2026); step S11 checks this.
+# LogicMonitor: agentless, so there is nothing to uninstall on the host.
+#   Looks up the device by displayName and deletes it via the LogicMonitor
+#   API, delegated to localhost like the install side. If the device was
+#   never registered (or was already removed), the lookup returns no match
+#   and the delete is skipped.
 #
 # Input: vm_name. If the host is already unreachable, the play reports it and
 # the teardown continues. Job template credentials: Ansible Linux Service
-# Account, Dynatrace OneAgent_v2.
+# Account, Dynatrace OneAgent_v2, LogicMonitor API Token_v2.
 - name: Check the demo host name
   hosts: localhost
   connection: local
@@ -76,6 +81,31 @@
       vars:
         oneagent_package_state: absent
       when: demo_tool == 'dynatrace'
+
+    - name: Deregister the LogicMonitor device
+      when: demo_tool == 'logicmonitor'
+      delegate_to: localhost
+      become: false
+      block:
+        - name: Look up the LogicMonitor device ID by display name
+          ansible.builtin.uri:
+            url: >-
+              https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/devices?filter={{
+              ('displayName:"' + inventory_hostname + '"') | urlencode }}&fields=id
+            method: GET
+            headers:
+              Authorization: "Bearer {{ logicmonitor_api_token }}"
+            status_code: [200]
+          register: lm_device_lookup
+
+        - name: Delete the LogicMonitor device
+          ansible.builtin.uri:
+            url: "https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/devices/{{ lm_device_lookup.json.data.items[0].id }}"
+            method: DELETE
+            headers:
+              Authorization: "Bearer {{ logicmonitor_api_token }}"
+            status_code: [200, 404]
+          when: lm_device_lookup.json.data.total | default(0) > 0
 
     - name: Report
       ansible.builtin.debug:
