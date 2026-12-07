@@ -118,6 +118,12 @@
             status_code: [200]
           register: lm_groups
 
+        # TEMPORARY: shows the raw API response shape to debug the
+        # "'None' has no attribute 'items'" failure. Remove once resolved.
+        - name: Debug - show the raw LogicMonitor groups response
+          ansible.builtin.debug:
+            var: lm_groups.json
+
         # Jinja has no list-comprehension syntax, so the case-insensitive
         # match is done with a regex (anchored, (?i) flag) instead.
         - name: Build a case-insensitive match pattern for the configured host group
