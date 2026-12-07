@@ -32,6 +32,7 @@
 # a host name (found in the first end-to-end test, Nov 4, 2026).
 - name: Datadog demo lane v2
   hosts: all
+  execution_strategy: parallel
   sources:
     - name: Listen for alerts from Datadog v2
       eda.builtin.webhook:

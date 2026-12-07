@@ -54,6 +54,7 @@
 # events that no flow handles (for example "Host or monitoring unavailable").
 - name: Dynatrace demo lane v2
   hosts: all
+  execution_strategy: parallel
   sources:
     - name: Listen for problems from Dynatrace v2
       eda.builtin.webhook:
