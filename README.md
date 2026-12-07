@@ -87,3 +87,16 @@ problems to event stream `Dynatrace_v2`; the shared workflow excludes the tag.
    - Decision environment and AAP credential: the same ones activation 46
      "Datadog Events to AO" uses (open it and copy them)
    - Restart policy: on failure
+
+## Demo Flow Options
+
+1. AO
+  - Uses Automation Orchestrator to respond to EDA events
+2. classic
+  - Uses EDA without any use of AI
+3. ai
+  - Uses AI for RCA and the Automation Coding Assistant to create a playbook for the EDA Demo - Break HTTPD job
+4. aimcp
+  - Uses AI for RCA and expects the user to use the GitHub and AAP MCP servers to respond to EDA Demo - Break HTTPD job
+4. snowlogs
+  - Uses EDA and AAP to gather logs that are uploaded to the SNOW incident ticket
