@@ -100,7 +100,7 @@
 
         - name: Delete the LogicMonitor device
           ansible.builtin.uri:
-            url: "https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/devices/{{ lm_device_lookup.json.data.items[0].id }}"
+            url: "https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/devices/{{ lm_device_lookup.json.data['items'][0].id }}"
             method: DELETE
             headers:
               Authorization: "Bearer {{ logicmonitor_api_token }}"

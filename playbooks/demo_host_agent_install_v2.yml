@@ -127,8 +127,8 @@
         - name: Find the LogicMonitor host group (matches name or full path, case-insensitive)
           ansible.builtin.set_fact:
             lm_matching_groups: >-
-              {{ (lm_groups.json.data.items | selectattr('fullPath', 'defined') | selectattr('fullPath', 'match', lm_group_pattern) | list)
-                 + (lm_groups.json.data.items | selectattr('name', 'defined') | selectattr('name', 'match', lm_group_pattern) | list) }}
+              {{ (lm_groups.json.data['items'] | selectattr('fullPath', 'defined') | selectattr('fullPath', 'match', lm_group_pattern) | list)
+                 + (lm_groups.json.data['items'] | selectattr('name', 'defined') | selectattr('name', 'match', lm_group_pattern) | list) }}
 
         - name: Fail if the LogicMonitor host group does not exist
           ansible.builtin.fail:
@@ -136,7 +136,7 @@
               LogicMonitor host group "{{ logicmonitor_host_group_name }}" was
               not found in account {{ logicmonitor_account }}. Groups
               LogicMonitor returned ({{ lm_groups.json.data.total | default(0) }}
-              total): {{ lm_groups.json.data.items | map(attribute='fullPath') | list }}
+              total): {{ lm_groups.json.data['items'] | map(attribute='fullPath') | list }}
           when: lm_matching_groups | length == 0
 
         - name: Create or update the LogicMonitor device
