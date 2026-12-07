@@ -1,5 +1,7 @@
 # shadowman_demo_lane
 
+Detailed guide can be found here: https://shadowman-lab.github.io/Shadowman-Demos/eda-ssa-guide.html
+
 Reservable, auto-named Datadog or Dynatrace demo hosts for shadowman, kept on a separate
 "demo lane" so nothing in the existing Datadog or Dynatrace setup changes. There is no need to change the rulebook activations, since the naming convention of the VM handles that.
 Every object in the demo lane uses the existing name plus the suffix `_v2`.
