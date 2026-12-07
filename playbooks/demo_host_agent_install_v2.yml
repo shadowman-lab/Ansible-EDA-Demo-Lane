@@ -167,3 +167,37 @@
                   value: "{{ logicmonitor_ssh_password }}"
             status_code: [200, 201, 600] # 600 = device already exists
           no_log: true # avoids printing ssh.pass in job output
+
+        # The create response's shape differs between "just created" and
+        # "already existed" (600), so the device ID is resolved the same
+        # reliable way as the remove playbook instead of parsing it here.
+        - name: Fetch the LogicMonitor devices
+          ansible.builtin.uri:
+            url: "https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/devices?fields=id,name,displayName&size=1000"
+            method: GET
+            headers:
+              Authorization: "Bearer {{ logicmonitor_api_token }}"
+            status_code: [200]
+          register: lm_devices
+
+        - name: Build a case-insensitive match pattern for this host
+          ansible.builtin.set_fact:
+            lm_device_pattern: "(?i)^{{ inventory_hostname | regex_escape }}$"
+
+        - name: Find this host's LogicMonitor device (matches name or display name, case-insensitive)
+          ansible.builtin.set_fact:
+            lm_matching_devices: >-
+              {{ (lm_devices.json.data['items'] | selectattr('displayName', 'defined') | selectattr('displayName', 'match', lm_device_pattern) | list)
+                 + (lm_devices.json.data['items'] | selectattr('name', 'defined') | selectattr('name', 'match', lm_device_pattern) | list) }}
+
+        # Active Discovery normally runs on its own schedule (can be an hour
+        # or more), which left filesystem/disk DataSources empty right after
+        # device creation. Triggering it here gets data flowing immediately.
+        - name: Trigger LogicMonitor Active Discovery for the device
+          ansible.builtin.uri:
+            url: "https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/devices/{{ lm_matching_devices[0].id }}/scheduleAutoDiscovery"
+            method: POST
+            headers:
+              Authorization: "Bearer {{ logicmonitor_api_token }}"
+            status_code: [200]
+          when: lm_matching_devices | length > 0
