@@ -118,12 +118,17 @@
             status_code: [200]
           register: lm_groups
 
+        # Jinja has no list-comprehension syntax, so the case-insensitive
+        # match is done with a regex (anchored, (?i) flag) instead.
+        - name: Build a case-insensitive match pattern for the configured host group
+          ansible.builtin.set_fact:
+            lm_group_pattern: "(?i)^{{ logicmonitor_host_group_name | regex_escape }}$"
+
         - name: Find the LogicMonitor host group (matches name or full path, case-insensitive)
           ansible.builtin.set_fact:
             lm_matching_groups: >-
-              {{ [g for g in lm_groups.json.data.items
-                  if (g.fullPath | default('', true) | lower) == (logicmonitor_host_group_name | lower)
-                  or (g.name | default('', true) | lower) == (logicmonitor_host_group_name | lower)] }}
+              {{ (lm_groups.json.data.items | selectattr('fullPath', 'defined') | selectattr('fullPath', 'match', lm_group_pattern) | list)
+                 + (lm_groups.json.data.items | selectattr('name', 'defined') | selectattr('name', 'match', lm_group_pattern) | list) }}
 
         - name: Fail if the LogicMonitor host group does not exist
           ansible.builtin.fail:
