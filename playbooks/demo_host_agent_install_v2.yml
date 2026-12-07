@@ -104,23 +104,35 @@
       delegate_to: localhost
       become: false
       block:
-        - name: Look up the LogicMonitor host group ID by name
+        # LogicMonitor's server-side `filter=name:"..."` match is an exact,
+        # case-sensitive string compare, and `name` is only the leaf segment
+        # for a nested group (the UI's displayed path can differ from it).
+        # Fetching the groups and matching in Jinja avoids both traps and
+        # lets the failure message show the real names if this still misses.
+        - name: Fetch the LogicMonitor device groups
           ansible.builtin.uri:
-            url: >-
-              https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/groups?filter={{
-              ('name:"' + logicmonitor_host_group_name + '"') | urlencode }}&fields=id,name
+            url: "https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/groups?fields=id,name,fullPath&size=1000"
             method: GET
             headers:
               Authorization: "Bearer {{ logicmonitor_api_token }}"
             status_code: [200]
-          register: lm_group_lookup
+          register: lm_groups
+
+        - name: Find the LogicMonitor host group (matches name or full path, case-insensitive)
+          ansible.builtin.set_fact:
+            lm_matching_groups: >-
+              {{ [g for g in lm_groups.json.data.items
+                  if (g.fullPath | default('', true) | lower) == (logicmonitor_host_group_name | lower)
+                  or (g.name | default('', true) | lower) == (logicmonitor_host_group_name | lower)] }}
 
         - name: Fail if the LogicMonitor host group does not exist
           ansible.builtin.fail:
             msg: >-
               LogicMonitor host group "{{ logicmonitor_host_group_name }}" was
-              not found in account {{ logicmonitor_account }}.
-          when: lm_group_lookup.json.data.total | default(0) == 0
+              not found in account {{ logicmonitor_account }}. Groups
+              LogicMonitor returned ({{ lm_groups.json.data.total | default(0) }}
+              total): {{ lm_groups.json.data.items | map(attribute='fullPath') | list }}
+          when: lm_matching_groups | length == 0
 
         - name: Create or update the LogicMonitor device
           ansible.builtin.uri:
@@ -133,5 +145,5 @@
               name: "{{ ansible_fqdn }}"
               displayName: "{{ inventory_hostname }}"
               preferredCollectorId: "{{ logicmonitor_collector_id }}"
-              hostGroupIds: "{{ lm_group_lookup.json.data.items[0].id }}"
+              hostGroupIds: "{{ lm_matching_groups[0].id }}"
             status_code: [200, 201, 600] # 600 = device already exists
