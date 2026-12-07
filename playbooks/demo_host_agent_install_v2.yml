@@ -82,11 +82,14 @@
             ((logicmonitor_account | default('') | length > 0) and
              (logicmonitor_api_token | default('') | length > 0) and
              (logicmonitor_collector_id | default('') | length > 0) and
-             (logicmonitor_host_group_name | default('') | length > 0))
+             (logicmonitor_host_group_name | default('') | length > 0) and
+             (logicmonitor_ssh_user | default('') | length > 0) and
+             (logicmonitor_ssh_password | default('') | length > 0))
         fail_msg: >-
           {{ inventory_hostname }} is not a demo lane host, or the job template
           lacks the credential for {{ demo_tool }} ("Datadog API Key_v2",
-          "Dynatrace OneAgent_v2", or "LogicMonitor API Token_v2").
+          "Dynatrace OneAgent_v2", or "LogicMonitor API Token_v2" and
+          "LogicMonitor SSH Credentials_v2").
 
   tasks:
     - name: Install the Datadog agent
@@ -157,4 +160,10 @@
               displayName: "{{ inventory_hostname }}"
               preferredCollectorId: "{{ logicmonitor_collector_id }}"
               hostGroupIds: "{{ lm_matching_groups[0].id }}"
+              customProperties:
+                - name: ssh.user
+                  value: "{{ logicmonitor_ssh_user }}"
+                - name: ssh.pass
+                  value: "{{ logicmonitor_ssh_password }}"
             status_code: [200, 201, 600] # 600 = device already exists
+            no_log: true # avoids printing ssh.pass in job output
