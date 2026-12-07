@@ -98,6 +98,12 @@
             status_code: [200]
           register: lm_device_lookup
 
+        # TEMPORARY: shows the raw response so we can see why the delete
+        # below is being skipped. Remove once resolved.
+        - name: Debug - show the raw LogicMonitor device lookup response
+          ansible.builtin.debug:
+            var: lm_device_lookup.json
+
         - name: Delete the LogicMonitor device
           ansible.builtin.uri:
             url: "https://{{ logicmonitor_account }}.logicmonitor.com/santaba/rest/device/devices/{{ lm_device_lookup.json.data['items'][0].id }}"
