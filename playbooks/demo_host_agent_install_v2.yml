@@ -166,4 +166,4 @@
                 - name: ssh.pass
                   value: "{{ logicmonitor_ssh_password }}"
             status_code: [200, 201, 600] # 600 = device already exists
-            no_log: true # avoids printing ssh.pass in job output
+          no_log: true # avoids printing ssh.pass in job output
