@@ -22,22 +22,18 @@
 #     identifier to a multi-instance DataSource's name. Since the mount/device
 #     path varies by host, the condition matches the "Filesystems" prefix with
 #     `is search("^Filesystems", ...)` instead of an exact string.
-#   - CPU: datasource "CPU / Memory", datapoint "CPUBusyPercent" - still
-#     UNVERIFIED, copied from the production rulebook
-#     Ansible-Rulebooks/rulebooks/logicmonitor.yml, but that DataSource is
-#     SNMP-collected. This demo lane's LogicMonitor device is SSH-collected
-#     (ssh.user/ssh.pass custom properties, see demo_host_agent_install_v2.yml),
-#     so the real name is very likely different (replaced an earlier
-#     1MinLoadPerCoreAvg load-average alert, which sat right at its threshold
-#     edge on a 2-vCPU host and rarely sustained a clean breach - see
-#     conversation 2026-12-07/08).
+#   - CPU: datasource "CPU / Memory", datapoint "CPUBusyPercent" - CONFIRMED
+#     against a real alert (100% CPU, status active, 2026-12-08), even though
+#     this demo lane's device is SSH-collected rather than the SNMP collection
+#     the production rulebook (Ansible-Rulebooks/rulebooks/logicmonitor.yml)
+#     uses - LogicMonitor reports the same DataSource/datapoint names either
+#     way. (Replaced an earlier 1MinLoadPerCoreAvg load-average alert, which
+#     sat right at its threshold edge on a 2-vCPU host and rarely sustained a
+#     clean breach - see conversation 2026-12-07/08.)
 #   - Web Application Down: datasource "HTTPS-443", datapoint "CantConnect" -
 #     CONFIRMED against a real alert (status active, value 1.0, 2026-12-07).
-# Trigger a CPU alert and check activation_instances_logs_list (or the EDA
-# Controller's activation logs) for the real
-# event.payload.datasource/datapoint/status values, then correct the CPU
-# condition if it doesn't match (Disk and Web Application Down are already
-# confirmed and should not need changes).
+# All three scenarios are now confirmed against real alerts; no further field
+# name verification needed.
 #
 # Listens only to event stream LogicMonitor_v2, which receives alerts from
 # an Alert Rule + webhook/HTTP Delivery integration on the LogicMonitor

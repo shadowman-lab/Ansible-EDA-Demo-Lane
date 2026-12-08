@@ -2,8 +2,8 @@
 
 Detailed guide can be found here: https://shadowman-lab.github.io/Shadowman-Demos/eda-ssa-guide.html
 
-Reservable, auto-named Datadog or Dynatrace demo hosts for shadowman, kept on a separate
-"demo lane" so nothing in the existing Datadog or Dynatrace setup changes. There is no need to change the rulebook activations, since the naming convention of the VM handles that.
+Reservable, auto-named Datadog, Dynatrace, or LogicMonitor demo hosts for shadowman, kept on a separate
+"demo lane" so nothing in the existing Datadog, Dynatrace, or LogicMonitor setup changes. There is no need to change the rulebook activations, since the naming convention of the VM handles that.
 Every object in the demo lane uses the existing name plus the suffix `_v2`.
 
 | Existing object | Demo lane object |
@@ -21,22 +21,33 @@ Every object in the demo lane uses the existing name plus the suffix `_v2`.
 Host names are not suffixed: `<user>-<MMDD>-<flow>-<tool>.shadowman.dev`
 (hyphens, because underscores are not valid in DNS host names).
 
-## Monitoring tool: Datadog or Dynatrace (Dec 2026)
+## Monitoring tool: Datadog, Dynatrace, or LogicMonitor (Dec 2026)
 
 The build workflow "EDA Demo Host Build" takes an optional `monitoring_tool`
-(datadog or dynatrace, default datadog). The tool is the last part of the
-host name: `<user>-<MMDD>-<flow>-<tool>.shadowman.dev`.
+(datadog, dynatrace, or logicmonitor, default datadog). The tool is the last
+part of the host name: `<user>-<MMDD>-<flow>-<tool>.shadowman.dev`.
 
 | File | Purpose |
 | --- | --- |
 | `vars/demo_lane.yml` | Host name pattern, tools, and the demo flows each tool offers. Every playbook that checks a host name loads it. |
-| `playbooks/demo_host_agent_install_v2.yml` | Installs the Datadog agent or the Dynatrace OneAgent, by host name (job template "EDA Demo Host Install Monitoring Agent"). |
-| `playbooks/demo_host_agent_remove_v2.yml` | Removes either agent before the VM is deleted. |
+| `playbooks/demo_host_agent_install_v2.yml` | Installs the Datadog agent or the Dynatrace OneAgent, or registers the host as a LogicMonitor device, by host name (job template "EDA Demo Host Install Monitoring Agent"). |
+| `playbooks/demo_host_agent_remove_v2.yml` | Removes either agent, or deregisters the LogicMonitor device, before the VM is deleted. |
 | `rulebooks/dynatrace_v2.yml` | Rules for Dynatrace demo hosts on event stream `Dynatrace_v2`: all five flows, including ao disk (activation extra variables ao_webhook_path and ao_webhook_path_disk). |
+| `rulebooks/logicmonitor_v2.yml` | Rules for LogicMonitor demo hosts on event stream `LogicMonitor_v2`: same scenario coverage as the other two tools (Web Application Down, High CPU, ao-only Disk Usage), same activation extra variables. |
 
 Dynatrace demo hosts join host group `shadowman` and carry the tag
 `shadowman_v2`. Dynatrace workflow "Shadowman EDA Workflow V2" sends their
 problems to event stream `Dynatrace_v2`; the shared workflow excludes the tag.
+
+LogicMonitor is agentless: instead of installing anything on the host, the
+install playbook registers it as a device against the existing Collector
+(resolving the configured host group name to an ID via the LogicMonitor API)
+and triggers Active Discovery so filesystem data starts flowing immediately;
+the remove playbook looks the device up by name and deletes it. Credentials
+`LogicMonitor API Token_v2` (account, API token, Collector ID, host group
+name) and `LogicMonitor SSH Credentials_v2` (SSH user/password, read by the
+device's `ssh.user`/`ssh.pass` custom properties) are both required on the
+install and remove job templates.
 
 ## Phase 1 setup, in order
 
