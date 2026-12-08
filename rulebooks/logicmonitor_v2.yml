@@ -14,29 +14,30 @@
 # (Same values datadog_v2.yml and dynatrace_v2.yml already use - same AO
 # workflow handles the trigger regardless of which tool raised it.)
 #
-# UNVERIFIED FIELD NAMES - all three conditions below are placeholders and
-# need confirming against a real webhook payload before this can be trusted:
-#   - CPU: datasource "CPU / Memory", datapoint "CPUBusyPercent" - copied
-#     from the production rulebook Ansible-Rulebooks/rulebooks/logicmonitor.yml,
-#     but that DataSource is SNMP-collected. This demo lane's LogicMonitor
-#     device is SSH-collected (ssh.user/ssh.pass custom properties, see
-#     demo_host_agent_install_v2.yml), so the real name is very likely
-#     different (replaced an earlier 1MinLoadPerCoreAvg load-average alert,
-#     which sat right at its threshold edge on a 2-vCPU host and rarely
-#     sustained a clean breach - see conversation 2026-12-07/08).
+# FIELD NAMES:
+#   - Disk Usage: datasource "Filesystems", datapoint "PercentUsed" - CONFIRMED
+#     against a real alert (86% /dev/mapper/rhel-root, 2026-12-08). The real
+#     payload value is "Filesystems-<mount path>" (e.g.
+#     "Filesystems-/dev/mapper/rhel-root") - LogicMonitor appends the instance
+#     identifier to a multi-instance DataSource's name. Since the mount/device
+#     path varies by host, the condition matches the "Filesystems" prefix with
+#     `is search("^Filesystems", ...)` instead of an exact string.
+#   - CPU: datasource "CPU / Memory", datapoint "CPUBusyPercent" - still
+#     UNVERIFIED, copied from the production rulebook
+#     Ansible-Rulebooks/rulebooks/logicmonitor.yml, but that DataSource is
+#     SNMP-collected. This demo lane's LogicMonitor device is SSH-collected
+#     (ssh.user/ssh.pass custom properties, see demo_host_agent_install_v2.yml),
+#     so the real name is very likely different (replaced an earlier
+#     1MinLoadPerCoreAvg load-average alert, which sat right at its threshold
+#     edge on a 2-vCPU host and rarely sustained a clean breach - see
+#     conversation 2026-12-07/08).
 #   - Web Application Down: datasource "HTTPS-443", datapoint "CantConnect" -
-#     also copied from the production rulebook; no HTTPS DataSource has
-#     been confirmed applied to the demo device yet.
-#   - Disk Usage: datasource "File System (df)", datapoint "PercentUsed" -
-#     pure guess, with no production rulebook to anchor it (the shared
-#     logicmonitor.yml has no disk rule at all). LogicMonitor's standard
-#     filesystem DataSources (SNMP_Filesystem_Usage, snmpHRDisk-, etc.) are
-#     all SNMP-collected, so they don't apply to this SSH-collected device
-#     either. Fix this one first against a real payload.
-# Trigger one alert of each kind and check activation_instances_logs_list
-# (or the EDA Controller's activation logs) for the real
-# event.payload.datasource/datapoint/status values, then correct whichever
-# conditions don't match.
+#     CONFIRMED against a real alert (status active, value 1.0, 2026-12-07).
+# Trigger a CPU alert and check activation_instances_logs_list (or the EDA
+# Controller's activation logs) for the real
+# event.payload.datasource/datapoint/status values, then correct the CPU
+# condition if it doesn't match (Disk and Web Application Down are already
+# confirmed and should not need changes).
 #
 # Listens only to event stream LogicMonitor_v2, which receives alerts from
 # an Alert Rule + webhook/HTTP Delivery integration on the LogicMonitor
@@ -95,7 +96,7 @@
 
     - name: AO flow - Disk Usage Alert
       condition: >-
-        event.payload.datasource == "Filesystems"
+        event.payload.datasource is search("^Filesystems", ignorecase=true)
         and event.payload.datapoint == "PercentUsed"
         and event.payload.status == "active"
         and event.payload.host is search("-ao-logicmonitor[.]", ignorecase=true)
