@@ -123,7 +123,7 @@
         and event.payload.hostname is search("-ai-datadog[.]", ignorecase=true)
       action:
         run_workflow_template:
-          name: "Ansible AI Response"
+          name: "Ansible AI Response with RH AI Playbook"
           organization: Infrastructure
           job_args:
             extra_vars:
