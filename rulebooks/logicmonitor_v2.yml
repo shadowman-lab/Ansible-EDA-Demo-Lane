@@ -1,0 +1,221 @@
+---
+# EDA demo lane rulebook for LogicMonitor.
+# Flows: ao, classic, ai, aimcp, snowlogs (see vars/demo_lane.yml). Scenario
+# coverage mirrors datadog_v2.yml and dynatrace_v2.yml exactly:
+#   - Web Application Down: ao, classic, ai, aimcp (no snowlogs rule, as in
+#     both other tools)
+#   - High CPU Usage: all five flows
+#   - Disk Usage: ao only (as in both other tools - disk is AO-exclusive)
+#
+# Activation extra variables (now required, since this rulebook has AO httpd
+# and disk rules, unlike the CPU-only version):
+#   ao_webhook_path: c8c4e8c2-9a00-4ee2-a1cc-03c5f87a6798 (AIOps Workflow With EDA trigger)
+#   ao_webhook_path_disk: e8143b77-45f8-47f0-972c-6926757f4324 (Disk Utilization)
+# (Same values datadog_v2.yml and dynatrace_v2.yml already use - same AO
+# workflow handles the trigger regardless of which tool raised it.)
+#
+# UNVERIFIED FIELD NAMES - all three conditions below are placeholders and
+# need confirming against a real webhook payload before this can be trusted:
+#   - CPU: datasource "CPU / Memory", datapoint "CPUBusyPercent" - copied
+#     from the production rulebook Ansible-Rulebooks/rulebooks/logicmonitor.yml,
+#     but that DataSource is SNMP-collected. This demo lane's LogicMonitor
+#     device is SSH-collected (ssh.user/ssh.pass custom properties, see
+#     demo_host_agent_install_v2.yml), so the real name is very likely
+#     different (replaced an earlier 1MinLoadPerCoreAvg load-average alert,
+#     which sat right at its threshold edge on a 2-vCPU host and rarely
+#     sustained a clean breach - see conversation 2026-12-07/08).
+#   - Web Application Down: datasource "HTTPS-443", datapoint "CantConnect" -
+#     also copied from the production rulebook; no HTTPS DataSource has
+#     been confirmed applied to the demo device yet.
+#   - Disk Usage: datasource "File System (df)", datapoint "PercentUsed" -
+#     pure guess, with no production rulebook to anchor it (the shared
+#     logicmonitor.yml has no disk rule at all). LogicMonitor's standard
+#     filesystem DataSources (SNMP_Filesystem_Usage, snmpHRDisk-, etc.) are
+#     all SNMP-collected, so they don't apply to this SSH-collected device
+#     either. Fix this one first against a real payload.
+# Trigger one alert of each kind and check activation_instances_logs_list
+# (or the EDA Controller's activation logs) for the real
+# event.payload.datasource/datapoint/status values, then correct whichever
+# conditions don't match.
+#
+# Listens only to event stream LogicMonitor_v2, which receives alerts from
+# an Alert Rule + webhook/HTTP Delivery integration on the LogicMonitor
+# side (already created per the user, 2026-12-08).
+#
+# Routing: the host name carries the demo flow and the tool, for example
+#   mbredeme-1208-classic-logicmonitor.shadowman.dev -> flow "classic"
+# event.payload.host is a plain string (not a list, unlike Dynatrace's
+# host.name). The character class [.] avoids backslashes, which a YAML block
+# scalar would pass to the condition unchanged (found with datadog_v2.yml,
+# Nov 4, 2026).
+#
+# Actions mirror the exact same job/workflow templates datadog_v2.yml and
+# dynatrace_v2.yml use for each flow, so the demo behaves the same
+# regardless of which monitoring tool raised the alert.
+- name: LogicMonitor demo lane v2
+  hosts: all
+  execution_strategy: parallel
+  sources:
+    - name: Listen for alerts from LogicMonitor v2
+      eda.builtin.webhook:
+        host: 0.0.0.0
+        port: 5000
+
+  rules:
+    - name: AO flow - Web Application Down Detected
+      condition: >-
+        event.payload.datasource == "HTTPS-443"
+        and event.payload.datapoint == "CantConnect"
+        and event.payload.status == "active"
+        and event.payload.host is search("-ao-logicmonitor[.]", ignorecase=true)
+      action:
+        run_job_template:
+          name: "EDA Automated Response Automation Orchestrator"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.host }}"
+              service_issue: "httpd"
+              ao_webhook_path: "{{ ao_webhook_path }}"
+
+    - name: AO flow - High CPU Usage Detected
+      condition: >-
+        event.payload.datasource == "CPU / Memory"
+        and event.payload.datapoint == "CPUBusyPercent"
+        and event.payload.status == "active"
+        and event.payload.host is search("-ao-logicmonitor[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Ansible AI Enrichment CPU"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.host }}"
+              service_issue: "cpu"
+
+    - name: AO flow - Disk Usage Alert
+      condition: >-
+        event.payload.datasource == "Filesystems"
+        and event.payload.datapoint == "PercentUsed"
+        and event.payload.status == "active"
+        and event.payload.host is search("-ao-logicmonitor[.]", ignorecase=true)
+      action:
+        run_job_template:
+          name: "EDA Automated Response Automation Orchestrator"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.host }}"
+              ao_webhook_path: "{{ ao_webhook_path_disk }}"
+
+    - name: Classic flow - Web Application Down Detected
+      condition: >-
+        event.payload.datasource == "HTTPS-443"
+        and event.payload.datapoint == "CantConnect"
+        and event.payload.status == "active"
+        and event.payload.host is search("-classic-logicmonitor[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Automated Response Web Server EDA"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.host }}"
+
+    - name: Classic flow - High CPU Usage Detected
+      condition: >-
+        event.payload.datasource == "CPU / Memory"
+        and event.payload.datapoint == "CPUBusyPercent"
+        and event.payload.status == "active"
+        and event.payload.host is search("-classic-logicmonitor[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Automated Response High CPU EDA"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.host }}"
+
+    - name: AI flow - Web Application Down Detected
+      condition: >-
+        event.payload.datasource == "HTTPS-443"
+        and event.payload.datapoint == "CantConnect"
+        and event.payload.status == "active"
+        and event.payload.host is search("-ai-logicmonitor[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Ansible AI Response"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.host }}"
+              service_issue: "httpd"
+
+    - name: AI flow - High CPU Usage Detected
+      condition: >-
+        event.payload.datasource == "CPU / Memory"
+        and event.payload.datapoint == "CPUBusyPercent"
+        and event.payload.status == "active"
+        and event.payload.host is search("-ai-logicmonitor[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Ansible AI Enrichment CPU"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.host }}"
+              service_issue: "cpu"
+
+    - name: AI MCP flow - Web Application Down Detected
+      condition: >-
+        event.payload.datasource == "HTTPS-443"
+        and event.payload.datapoint == "CantConnect"
+        and event.payload.status == "active"
+        and event.payload.host is search("-aimcp-logicmonitor[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Ansible AI Enrichment with MCP"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.host }}"
+              service_issue: "httpd"
+
+    - name: AI MCP flow - High CPU Usage Detected
+      condition: >-
+        event.payload.datasource == "CPU / Memory"
+        and event.payload.datapoint == "CPUBusyPercent"
+        and event.payload.status == "active"
+        and event.payload.host is search("-aimcp-logicmonitor[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Ansible AI Enrichment CPU"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.host }}"
+              service_issue: "cpu"
+
+    - name: ServiceNow logs flow - High CPU Usage Detected Gather Logs and Correct
+      condition: >-
+        event.payload.datasource == "CPU / Memory"
+        and event.payload.datapoint == "CPUBusyPercent"
+        and event.payload.status == "active"
+        and event.payload.host is search("-snowlogs-logicmonitor[.]", ignorecase=true)
+      action:
+        run_workflow_template:
+          name: "Automated Response High CPU Logs"
+          organization: Infrastructure
+          job_args:
+            extra_vars:
+              vm_name: "{{ event.payload.host }}"
+
+    - name: Log demo lane alerts that no flow handles
+      condition: event.payload.host is defined
+      action:
+        debug:
+          msg: >-
+            No demo flow matched {{ event.payload.host }}:
+            {{ event.payload.datasource | default('no datasource') }} /
+            {{ event.payload.datapoint | default('no datapoint') }}
+            ({{ event.payload.status | default('no status') }})
